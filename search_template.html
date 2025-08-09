@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>n8n Workflows</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <style>
+        :root {
+            --primary-color: #4361ee;
+            --secondary-color: #3f37c9;
+            --light-bg: #f8f9fa;
+            --card-bg: #ffffff;
+            --border-color: #e9ecef;
+            --text-muted: #6c757d;
+            --success: #2ecc71;
+            --danger: #e74c3c;
+            --warning: #f39c12;
+            --info: #3498db;
+        }
+        
+        body { 
+            padding: 20px; 
+            background: var(--light-bg);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        .workflow-card { 
+            margin-bottom: 20px; 
+            transition: all 0.2s ease-in-out;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            background: var(--card-bg);
+            height: 100%;
+            overflow: hidden;
+            opacity: 0;
+            transform: translateY(20px);
+            animation: fadeInUp 0.3s forwards;
+        }
+        
+        @keyframes fadeInUp {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .workflow-card:hover {
+            transform: translateY(-3px) !important;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        
+        .card-title {
+            font-weight: 600;
+            color: var(--primary-color);
+            margin-bottom: 0.5rem;
+        }
+        
+        .node-badge { 
+            margin: 2px; 
+            font-size: 0.7rem;
+            font-weight: 600;
+            background-color: #e6f0ff; /* higher-contrast bg */
+            color: #0b3d91;            /* dark readable text */
+            border: 1px solid #b5cdfa;
+            border-radius: 0.5rem;
+        }
+        
+        .file-path {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            word-break: break-all;
+            margin-top: 0.5rem;
+        }
+        
+        .file-path i {
+            margin-right: 4px;
+        }
+        
+        .last-updated {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+        
+        .pagination {
+            margin-top: 2rem;
+            justify-content: center;
+        }
+        
+        .page-item.active .page-link {
+            background-color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+        
+        .page-link {
+            color: var(--primary-color);
+        }
+        
+        .loading-spinner {
+            display: none;
+            text-align: center;
+            margin: 2rem 0;
+        }
+        
+        .loading-spinner .spinner-border {
+            width: 3rem;
+            height: 3rem;
+        }
+        
+        .search-stats {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+        }
+        
+        .copy-btn {
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .copy-btn:hover {
+            color: var(--primary-color);
+            transform: scale(1.1);
+        }
+        
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1100;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="row mb-4">
+            <div class="col-12">
+                <h1 class="mb-3">n8n Workflows</h1>
+                
+                <!-- Search and Filter Controls -->
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-search"></i></span>
+                            <input type="text" id="searchInput" class="form-control" placeholder="Search workflows...">
+                            <button id="clearSearch" class="btn btn-outline-secondary" type="button">
+                                <i class="bi bi-x-lg"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <select id="categoryFilter" class="form-select">
+                            <option value="">All Categories</option>
+                            {{CATEGORY_OPTIONS}}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select id="nodeFilter" class="form-select">
+                            <option value="">All Node Types</option>
+                            <option value="http">HTTP</option>
+                            <option value="function">Function</option>
+                            <option value="if">IF</option>
+                            <option value="code">Code</option>
+                            <option value="webhook">Webhook</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- Sort Controls -->
+                <div class="row mb-3">
+                    <div class="col-12">
+                        <div class="btn-group" role="group">
+                            <button type="button" class="btn btn-outline-primary sort-btn active" data-sort="name-asc">
+                                <i class="bi bi-sort-alpha-down"></i> Name (A-Z)
+                            </button>
+                            <button type="button" class="btn btn-outline-primary sort-btn" data-sort="name-desc">
+                                <i class="bi bi-sort-alpha-down-alt"></i> Name (Z-A)
+                            </button>
+                            <button type="button" class="btn btn-outline-primary sort-btn" data-sort="date-desc">
+                                <i class="bi bi-clock-history"></i> Recently Updated
+                            </button>
+                            <button type="button" class="btn btn-outline-primary sort-btn" data-sort="nodes-asc">
+                                <i class="bi bi-diagram-2"></i> Fewest Nodes
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Search Stats -->
+                <div class="search-stats">
+                    Showing <span id="showingCount">0</span> of <span id="totalCount">{{TOTAL_WORKFLOWS}}</span> workflows
+                    <span id="filterInfo" class="ms-2"></span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Loading Spinner -->
+        <div id="loadingSpinner" class="loading-spinner">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+        
+        <!-- Workflow Cards Container -->
+        <div id="workflowContainer" class="row">
+            {{WORKFLOW_CARDS}}
+        </div>
+        
+        <!-- Pagination -->
+        <nav aria-label="Workflow pagination" class="mt-4">
+            <ul id="pagination" class="pagination justify-content-center">
+                <!-- Pagination will be generated by JavaScript -->
+            </ul>
+        </nav>
+        
+        <!-- Footer -->
+        <footer class="mt-5 text-center text-muted">
+            <p>Last updated: {{LAST_UPDATED}}</p>
+        </footer>
+    </div>
+    
+    <!-- Toast Notifications -->
+    <div class="toast-container">
+        <div id="toast" class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+            <div class="toast-header">
+                <strong class="me-auto">Success</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+            <div class="toast-body">
+                Copied to clipboard!
+            </div>
+        </div>
+    </div>
+    
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Workflow data from generator (already JSON encoded)
+        const workflowData = {{WORKFLOW_DATA}};
+        
+        // DOM Elements
+        const searchInput = document.getElementById('searchInput');
+        const categoryFilter = document.getElementById('categoryFilter');
+        const nodeFilter = document.getElementById('nodeFilter');
+        const workflowContainer = document.getElementById('workflowContainer');
+        const pagination = document.getElementById('pagination');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const showingCount = document.getElementById('showingCount');
+        const totalCount = document.getElementById('totalCount');
+        const filterInfo = document.getElementById('filterInfo');
+        const clearSearch = document.getElementById('clearSearch');
+        const sortButtons = document.querySelectorAll('.sort-btn');
+        const toastEl = document.getElementById('toast');
+        const toast = new bootstrap.Toast(toastEl, { autohide: true, delay: 2000 });
+        
+        // Current filters and sort
+        let currentFilters = {
+            search: '',
+            category: '',
+            nodeType: '',
+            sort: 'name-asc',
+            page: 1
+        };
+
+        // Persistence keys/state
+        const STORAGE_KEY = 'n8n_search_state_v1';
+        let suppressStateSync = false;
+
+        // Helpers: URL/localStorage state sync
+        function stateToQuery(state) {
+            const params = new URLSearchParams();
+            if (state.search) params.set('q', state.search);
+            if (state.category) params.set('cat', state.category);
+            if (state.nodeType) params.set('node', state.nodeType);
+            if (state.sort && state.sort !== 'name-asc') params.set('sort', state.sort);
+            if (state.page && state.page !== 1) params.set('page', String(state.page));
+            return params.toString();
+        }
+        function readStateFromUrl() {
+            const p = new URLSearchParams(location.search);
+            const pageNum = parseInt(p.get('page') || '1', 10);
+            return {
+                search: (p.get('q') || '').trim(),
+                category: (p.get('cat') || '').trim(),
+                nodeType: (p.get('node') || '').trim(),
+                sort: (p.get('sort') || 'name-asc').trim(),
+                page: Number.isFinite(pageNum) && pageNum > 0 ? pageNum : 1,
+            };
+        }
+        function loadStateFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : {};
+            } catch { return {}; }
+        }
+        function applyStateToControls(state) {
+            searchInput.value = state.search || '';
+            categoryFilter.value = state.category || '';
+            nodeFilter.value = state.nodeType || '';
+            // Update sort button active state
+            sortButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.sort === (state.sort || 'name-asc')));
+        }
+        function syncStateToUrlAndStorage() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(currentFilters)); } catch {}
+            const qs = stateToQuery(currentFilters);
+            const newUrl = qs ? `${location.pathname}?${qs}${location.hash}` : `${location.pathname}${location.hash}`;
+            history.replaceState(currentFilters, '', newUrl);
+        }
+        window.addEventListener('popstate', (e) => {
+            const st = e.state || readStateFromUrl();
+            suppressStateSync = true;
+            currentFilters = { ...currentFilters, ...st };
+            applyStateToControls(currentFilters);
+            updateWorkflows();
+        });
+        
+        // Initialize the page
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize state from URL > localStorage > defaults
+            const urlState = readStateFromUrl();
+            const saved = loadStateFromStorage();
+            currentFilters = { ...currentFilters, ...saved, ...urlState };
+            applyStateToControls(currentFilters);
+            // Load workflows for the first page with initialized state
+            updateWorkflows();
+            
+            // Event Listeners
+            searchInput.addEventListener('input', debounce(handleSearch, 300));
+            categoryFilter.addEventListener('change', handleFilterChange);
+            nodeFilter.addEventListener('change', handleFilterChange);
+            clearSearch.addEventListener('click', handleClearSearch);
+            
+            // Sort buttons
+            sortButtons.forEach(btn => {
+                btn.addEventListener('click', handleSortChange);
+            });
+            
+            // Initialize tooltips
+            const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+            tooltipTriggerList.map(function (tooltipTriggerEl) {
+                return new bootstrap.Tooltip(tooltipTriggerEl);
+            });
+        });
+        
+        // Handle search input
+        function handleSearch(e) {
+            currentFilters.search = e.target.value.toLowerCase().trim();
+            currentFilters.page = 1; // Reset to first page on new search
+            updateWorkflows();
+        }
+        
+        // Handle filter changes
+        function handleFilterChange(e) {
+            currentFilters.category = categoryFilter.value; // holds category_id
+            currentFilters.nodeType = nodeFilter.value;
+            currentFilters.page = 1; // Reset to first page on filter change
+            updateWorkflows();
+        }
+        
+        // Handle sort change
+        function handleSortChange(e) {
+            // Remove active class from all sort buttons
+            sortButtons.forEach(btn => btn.classList.remove('active'));
+            // Add active class to clicked button (handle icon clicks too)
+            const button = e.currentTarget;
+            button.classList.add('active');
+            // Update sort
+            currentFilters.sort = button.dataset.sort;
+            updateWorkflows();
+        }
+        
+        // Clear search
+        function handleClearSearch() {
+            searchInput.value = '';
+            currentFilters.search = '';
+            updateWorkflows();
+        }
+        
+        // Update workflows based on current filters and sort
+        function updateWorkflows() {
+            showLoading(true);
+            
+            // Apply filters and sort
+            let filteredWorkflows = [...workflowData.workflows];
+            
+            // Apply search filter
+            if (currentFilters.search) {
+                const searchTerm = currentFilters.search.toLowerCase();
+                filteredWorkflows = filteredWorkflows.filter(workflow => 
+                    workflow.name.toLowerCase().includes(searchTerm) || 
+                    (workflow.description && workflow.description.toLowerCase().includes(searchTerm)) ||
+                    workflow.nodes.some(node => node.toLowerCase().includes(searchTerm))
+                );
+            }
+            
+            // Apply category filter
+            if (currentFilters.category) {
+                filteredWorkflows = filteredWorkflows.filter(workflow => 
+                    (workflow.category_id || '') === currentFilters.category
+                );
+            }
+            
+            // Apply node type filter
+            if (currentFilters.nodeType) {
+                filteredWorkflows = filteredWorkflows.filter(workflow => 
+                    workflow.nodes.some(node => node.toLowerCase().includes(currentFilters.nodeType))
+                );
+            }
+            
+            // Apply sorting
+            filteredWorkflows.sort((a, b) => {
+                switch(currentFilters.sort) {
+                    case 'name-asc':
+                        return a.name.localeCompare(b.name);
+                    case 'name-desc':
+                        return b.name.localeCompare(a.name);
+                    case 'date-desc':
+                        return new Date(b.updated) - new Date(a.updated);
+                    case 'nodes-asc':
+                        return a.node_count - b.node_count;
+                    default:
+                        return 0;
+                }
+            });
+            
+            // Update pagination
+            const totalFiltered = filteredWorkflows.length;
+            const totalPages = Math.ceil(totalFiltered / workflowData.perPage);
+            currentFilters.page = Math.min(currentFilters.page, totalPages || 1);
+            
+            // Get current page items
+            const startIndex = (currentFilters.page - 1) * workflowData.perPage;
+            const endIndex = startIndex + workflowData.perPage;
+            const currentPageWorkflows = filteredWorkflows.slice(startIndex, endIndex);
+            
+            // Update UI
+            renderWorkflows(currentPageWorkflows);
+            renderPagination(totalFiltered, totalPages);
+            updateSearchStats(totalFiltered);
+            
+            // Scroll to top
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            
+            showLoading(false);
+            // Sync URL and storage unless we're reacting to a popstate
+            if (!suppressStateSync) {
+                syncStateToUrlAndStorage();
+            }
+            suppressStateSync = false;
+        }
+        
+        // Render workflow cards
+        function renderWorkflows(workflows) {
+            if (workflows.length === 0) {
+                workflowContainer.innerHTML = `
+                    <div class="col-12 text-center py-5">
+                        <i class="bi bi-inbox" style="font-size: 3rem; color: var(--text-muted);"></i>
+                        <h4 class="mt-3">No workflows found</h4>
+                        <p class="text-muted">Try adjusting your search or filters</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            workflowContainer.innerHTML = workflows.map(workflow => {
+                const maxNodesToShow = 5;
+                const nodesToShow = workflow.nodes.slice(0, maxNodesToShow);
+                const remainingNodes = workflow.nodes.length - maxNodesToShow;
+                
+                return `
+                    <div class="col-md-6 col-lg-4 mb-4 workflow-card" data-category="${workflow.category_name}">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h5 class="card-title">${escapeHtml(workflow.name)}</h5>
+                                ${workflow.description ? `<p class="card-text">${escapeHtml(workflow.description)}</p>` : ''}
+                                
+                                <div class="mb-2">
+                                    <span class="badge bg-primary">${workflow.node_count} nodes</span>
+                                    <span class="badge bg-secondary">${workflow.category_name}</span>
+                                </div>
+                                
+                                <div class="mb-2">
+                                    ${nodesToShow.map(node => 
+                                        `<span class="badge node-badge">${escapeHtml(node)}</span>`
+                                    ).join('')}
+                                    ${remainingNodes > 0 ? 
+                                        `<span class="badge bg-light text-dark">+${remainingNodes} more</span>` : ''}
+                                </div>
+                                
+                                <div class="d-flex justify-content-between align-items-center mt-3">
+                                    <small class="last-updated">
+                                        <i class="bi bi-clock"></i> 
+                                        ${new Date(workflow.updated).toLocaleDateString('en-US', { 
+                                            year: 'numeric', 
+                                            month: 'short', 
+                                            day: 'numeric' 
+                                        })}
+                                    </small>
+                                    <div>
+                                        <button class="btn btn-sm btn-outline-secondary copy-btn me-1" 
+                                                data-path="${escapeHtml(workflow.relative_path)}" 
+                                                title="Copy path"
+                                                data-bs-toggle="tooltip"
+                                                data-bs-placement="top">
+                                            <i class="bi bi-clipboard"></i>
+                                        </button>
+                                        <a href="${escapeHtml(workflow.relative_path)}" target="_blank" class="btn btn-sm btn-primary">Open</a>
+                                    </div>
+                                </div>
+                                
+                                <div class="file-path text-truncate" title="${escapeHtml(workflow.relative_path)}">
+                                    <i class="bi bi-folder"></i> ${escapeHtml(workflow.relative_path)}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            // Add event listeners to copy buttons
+            document.querySelectorAll('.copy-btn').forEach(btn => {
+                btn.addEventListener('click', handleCopyPath);
+            });
+            
+            // Initialize tooltips for new elements
+            const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+            tooltipTriggerList.map(function (tooltipTriggerEl) {
+                return new bootstrap.Tooltip(tooltipTriggerEl);
+            });
+        }
+        
+        // Render pagination
+        function renderPagination(totalItems, totalPages) {
+            if (totalPages <= 1) {
+                pagination.innerHTML = '';
+                return;
+            }
+            
+            let paginationHtml = '';
+            const maxVisiblePages = 5;
+            let startPage = Math.max(1, currentFilters.page - Math.floor(maxVisiblePages / 2));
+            let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+            
+            if (endPage - startPage + 1 < maxVisiblePages) {
+                startPage = Math.max(1, endPage - maxVisiblePages + 1);
+            }
+            
+            // Previous button
+            paginationHtml += `
+                <li class="page-item ${currentFilters.page === 1 ? 'disabled' : ''}">
+                    <a class="page-link" href="#" data-page="${currentFilters.page - 1}" aria-label="Previous">
+                        <span aria-hidden="true">&laquo;</span>
+                    </a>
+                </li>
+            `;
+            
+            // First page
+            if (startPage > 1) {
+                paginationHtml += `
+                    <li class="page-item">
+                        <a class="page-link" href="#" data-page="1">1</a>
+                    </li>
+                `;
+                if (startPage > 2) {
+                    paginationHtml += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+                }
+            }
+            
+            // Page numbers
+            for (let i = startPage; i <= endPage; i++) {
+                paginationHtml += `
+                    <li class="page-item ${i === currentFilters.page ? 'active' : ''}">
+                        <a class="page-link" href="#" data-page="${i}">${i}</a>
+                    </li>
+                `;
+            }
+            
+            // Last page
+            if (endPage < totalPages) {
+                if (endPage < totalPages - 1) {
+                    paginationHtml += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+                }
+                paginationHtml += `
+                    <li class="page-item">
+                        <a class="page-link" href="#" data-page="${totalPages}">${totalPages}</a>
+                    </li>
+                `;
+            }
+            
+            // Next button
+            paginationHtml += `
+                <li class="page-item ${currentFilters.page === totalPages ? 'disabled' : ''}">
+                    <a class="page-link" href="#" data-page="${currentFilters.page + 1}" aria-label="Next">
+                        <span aria-hidden="true">&raquo;</span>
+                    </a>
+                </li>
+            `;
+            
+            pagination.innerHTML = paginationHtml;
+            
+            // Add event listeners to pagination links
+            pagination.querySelectorAll('.page-link').forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const page = parseInt(this.dataset.page);
+                    if (page && page !== currentFilters.page) {
+                        currentFilters.page = page;
+                        updateWorkflows();
+                    }
+                });
+            });
+        }
+        
+        // Update search stats
+        function updateSearchStats(totalFiltered) {
+            showingCount.textContent = totalFiltered;
+            
+            // Update filter info
+            const filters = [];
+            if (currentFilters.search) filters.push(`"${currentFilters.search}"`);
+            if (currentFilters.category) filters.push(`Category: ${categoryFilter.options[categoryFilter.selectedIndex].text}`);
+            if (currentFilters.nodeType) filters.push(`Node: ${nodeFilter.options[nodeFilter.selectedIndex].text}`);
+            
+            if (filters.length > 0) {
+                filterInfo.textContent = `(Filtered by: ${filters.join(', ')})`;
+                filterInfo.style.display = 'inline';
+            } else {
+                filterInfo.style.display = 'none';
+            }
+        }
+        
+        // Handle copy path
+        function handleCopyPath(e) {
+            const path = e.currentTarget.dataset.path;
+            navigator.clipboard.writeText(path).then(() => {
+                // Show toast
+                const toastBody = document.querySelector('.toast-body');
+                toastBody.textContent = 'Path copied to clipboard!';
+                toast.show();
+            }).catch(err => {
+                console.error('Failed to copy path: ', err);
+                const toastBody = document.querySelector('.toast-body');
+                toastBody.textContent = 'Failed to copy path';
+                toast.show();
+            });
+        }
+        
+        // Show/hide loading spinner
+        function showLoading(show) {
+            if (show) {
+                loadingSpinner.style.display = 'block';
+                workflowContainer.style.opacity = '0.5';
+                workflowContainer.style.pointerEvents = 'none';
+            } else {
+                loadingSpinner.style.display = 'none';
+                workflowContainer.style.opacity = '1';
+                workflowContainer.style.pointerEvents = 'auto';
+            }
+        }
+        
+        // Debounce function to limit how often a function is called
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+        
+        // Helper function to escape HTML
+        function escapeHtml(unsafe) {
+            if (!unsafe) return '';
+            return unsafe
+                .toString()
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>

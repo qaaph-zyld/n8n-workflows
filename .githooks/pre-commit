@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Pre-commit hook to regenerate the n8n search index when workflows or template change.
+# Enable with: git config core.hooksPath .githooks
+
+set -euo pipefail
+
+CHANGED_FILES=$(git diff --cached --name-only || true)
+
+needs_regen=false
+for f in $CHANGED_FILES; do
+  case "$f" in
+    n8n-docs/**/*.json|n8n-docs/*.json|workflows/**/*.json|workflows/*.json|search_template.html|search_index_generator.py)
+      needs_regen=true
+      ;;
+  esac
+done
+
+if [ "$needs_regen" = true ]; then
+  echo "[pre-commit] Changes detected in workflows/template. Regenerating search index..."
+  # Use python in PATH
+  python search_index_generator.py
+  # Stage the generated file
+  git add n8n-docs/search_index.html
+fi
+
+exit 0

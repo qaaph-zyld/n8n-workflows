@@ -20,7 +20,7 @@ class SemanticSearchEngine:
         self.vectorizer = None
         self.workflow_vectors = None
         self.workflow_texts = []
-        self.workflows = self.workflows_data.get('workflows', [])
+        self.workflows = self._dedupe(self.workflows_data.get('workflows', []))
         
         # Initialize search engine
         self._build_search_index()
@@ -33,6 +33,32 @@ class SemanticSearchEngine:
         except FileNotFoundError:
             print(f"❌ Error: {path} not found. Run generate_workflows_api.py first.")
             return {"workflows": []}
+    
+    def _path_score(self, p: str) -> int:
+        p = (p or '').replace('\\', '/').lower()
+        if '/n8n-workflows/' in p or p.endswith('/n8n-workflows'):
+            return 3
+        if '/workflows/' in p or p.endswith('/workflows'):
+            return 2
+        if '/n8n-docs/' in p or p.endswith('/n8n-docs'):
+            return 1
+        return 0
+    
+    def _dedupe(self, workflows: List[Dict]) -> List[Dict]:
+        by_hash: Dict[str, Dict] = {}
+        for w in workflows or []:
+            key = w.get('content_hash') or w.get('id')
+            if not key:
+                continue
+            if key not in by_hash:
+                by_hash[key] = w
+            else:
+                cand_score = self._path_score(w.get('file_path') or w.get('path', ''))
+                cur = by_hash[key]
+                cur_score = self._path_score(cur.get('file_path') or cur.get('path', ''))
+                if cand_score > cur_score:
+                    by_hash[key] = w
+        return list(by_hash.values())
     
     def _build_search_index(self):
         """Build TF-IDF search index for semantic search."""

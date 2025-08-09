@@ -1,0 +1,111 @@
+{
+  "name": "n8n-workflow-finder",
+  "displayName": "N8N Workflow Finder",
+  "description": "AI-powered n8n workflow discovery and integration for VS Code",
+  "version": "1.0.0",
+  "publisher": "n8n-workflows",
+  "engines": {
+    "vscode": "^1.60.0"
+  },
+  "categories": [
+    "Other",
+    "Snippets"
+  ],
+  "keywords": [
+    "n8n",
+    "workflow",
+    "automation",
+    "integration",
+    "api"
+  ],
+  "activationEvents": [
+    "onCommand:n8nWorkflowFinder.search",
+    "onCommand:n8nWorkflowFinder.recommend",
+    "onCommand:n8nWorkflowFinder.insertCode"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "n8nWorkflowFinder.search",
+        "title": "Search N8N Workflows",
+        "category": "N8N"
+      },
+      {
+        "command": "n8nWorkflowFinder.recommend",
+        "title": "Get Workflow Recommendations",
+        "category": "N8N"
+      },
+      {
+        "command": "n8nWorkflowFinder.insertCode",
+        "title": "Insert Workflow Integration Code",
+        "category": "N8N"
+      },
+      {
+        "command": "n8nWorkflowFinder.openSearch",
+        "title": "Open Workflow Search Interface",
+        "category": "N8N"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "n8nWorkflowFinder.search",
+        "key": "ctrl+shift+n",
+        "mac": "cmd+shift+n"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "n8nWorkflowFinder.recommend",
+          "group": "n8n",
+          "when": "editorHasSelection"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "n8nWorkflowFinder.search"
+        },
+        {
+          "command": "n8nWorkflowFinder.recommend"
+        },
+        {
+          "command": "n8nWorkflowFinder.insertCode"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "N8N Workflow Finder",
+      "properties": {
+        "n8nWorkflowFinder.apiUrl": {
+          "type": "string",
+          "default": "http://localhost:8000",
+          "description": "URL of the N8N Workflows API server"
+        },
+        "n8nWorkflowFinder.workflowsPath": {
+          "type": "string",
+          "default": "",
+          "description": "Local path to n8n-workflows repository"
+        },
+        "n8nWorkflowFinder.autoRecommend": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically show workflow recommendations based on code context"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.60.0",
+    "@types/node": "^16.x",
+    "typescript": "^4.4.4"
+  },
+  "dependencies": {
+    "axios": "^1.6.0"
+  }
+}
